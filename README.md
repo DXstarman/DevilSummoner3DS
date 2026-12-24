@@ -80,7 +80,7 @@ Open an issue and say which console you have, what you were doing, and attach `/
 
 ## Building it yourself
 `3ds/` builds with devkitARM and libctru: `make` for the standard version, `make TARGET=ds3ds_new3ds EXTRA=-DDS_ENHANCED BDIR=build_new`
-for the New 3DS version. Add `cia` for the `.cia` (needs [makerom](https://github.com/3DSGuy/Project_CTR)). GitHub Actions builds the `.3dsx` files, too.
+for the New 3DS version. Add `cia` for the `.cia` (needs [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/carstene1ns/3ds-bannertool)). GitHub Actions builds the `.3dsx` files, too.
 
 Research notes and tools from before the app could run the game itself are in [SMT-DS-Battle-Test](https://github.com/DXstarman/SMT-DS-Battle-Test).
 
