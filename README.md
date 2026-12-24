@@ -6,7 +6,7 @@ The app runs the game's own program on the 3DS and stands in for the Saturn's ha
 > **DISCLAIMER!!! THIS PROJECT WAS MADE USING AI!**
 > The English translation was also made with AI!!!
 
-**You need your own disc image.** This app contains nothing from the game: no pictures, music, text or code. Without your disc image
+**You need your own disc image.** The app contains no music, text, code or pictures from the game, except for its title logo in the .cia's HOME Menu banner. Without your disc image
 it does nothing. This project does not help you find, download or share game files.
 It is an unofficial fan project, **not made by, affiliated with or endorsed by Atlus or Sega**.
 
