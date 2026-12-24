@@ -1,0 +1,44 @@
+name: Build 3DS test program
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show what the build image contains
+        run: |
+          ls /opt/devkitpro || true
+          ls /opt/devkitpro/libctru || true
+          which arm-none-eabi-gcc 3dsxtool || true
+
+      - name: Show the makefile (3ds/Makefile, kept in the repository; it also builds the icon and title)
+        run: cat 3ds/Makefile
+
+      - name: Build the standard release (all 3DS models)
+        working-directory: 3ds
+        run: make
+
+      - name: Build the enhanced release (New 3DS / New 2DS XL)
+        continue-on-error: true
+        working-directory: 3ds
+        run: make TARGET=ds3ds_new3ds EXTRA=-DDS_ENHANCED BDIR=build_new
+
+      - name: Collect result
+        run: |
+          mkdir -p out
+          cp 3ds/ds3ds.3dsx out/ds3ds.3dsx
+          cp 3ds/ds3ds_new3ds.3dsx out/ds3ds_new3ds.3dsx || echo 'enhanced build missing'
+          cp release/README.txt out/README.txt
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ds3ds-release
+          path: out/*
