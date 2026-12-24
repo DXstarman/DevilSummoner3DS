@@ -38,7 +38,12 @@ else
 CIA_SET := -DAPP_TITLE="Devil Summoner" -DAPP_CODE=CTR-P-DSO1 -DAPP_UID=0xD5A10 -DAPP_MODE=Legacy -DAPP_CPU=268MHz -DAPP_L2=false -DAPP_CORE2=false
 endif
 cia: $(TARGET).cia
-$(TARGET).cia: $(TARGET).elf $(BDIR)/$(TARGET).smdh cia.rsf
-> $(MAKEROM) -f cia -target t -exefslogo -elf $< -rsf cia.rsf -icon $(BDIR)/$(TARGET).smdh $(CIA_SET) -DAPP_REM=0 -major 1 -minor 5 -micro 1 -o $@
+# The HOME Menu banner: banner.png is original art, made by tools/make_banner.ps1. Needs bannertool (github.com/carstene1ns/3ds-bannertool).
+BANNERTOOL ?= bannertool
+$(BDIR)/banner.bnr: banner.png silence.wav
+> @mkdir -p $(BDIR)
+> $(BANNERTOOL) makebanner -i banner.png -a silence.wav -o $@
+$(TARGET).cia: $(TARGET).elf $(BDIR)/$(TARGET).smdh $(BDIR)/banner.bnr cia.rsf
+> $(MAKEROM) -f cia -target t -exefslogo -elf $< -rsf cia.rsf -icon $(BDIR)/$(TARGET).smdh -banner $(BDIR)/banner.bnr $(CIA_SET) -DAPP_REM=0 -major 1 -minor 5 -micro 2 -o $@
 clean:
 > rm -rf build build_new *.elf *.3dsx *.cia
