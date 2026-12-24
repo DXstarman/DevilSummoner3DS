@@ -1,0 +1,30 @@
+# Never commit game data or anything derived from it
+extracted/
+*.bin
+*.BIN
+*.cue
+*.ppf
+*.dat
+*.DAT
+*.FON
+*.csv
+*.xlsx
+*.mp4
+*.cpk
+out/
+__pycache__/
+optional/
+ds_fusion_data.c
+
+# release zips built locally
+dist/
+
+# the player's saved games
+*.bkr
+*.bkr.*
+*.dss
+*.dss.*
+
+# installable titles built locally
+*.cia
+*.cxi
