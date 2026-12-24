@@ -1,4 +1,4 @@
-Devil Summoner 3DS - unofficial fan engine (work in progress, 2026-12-24 test build 15.1)
+Devil Summoner 3DS - unofficial fan engine (work in progress, 2026-12-24 test build 15.2)
 ======================================================================================
 
 This program runs the Sega Saturn game Shin Megami Tensei: Devil Summoner (1995)
@@ -61,6 +61,11 @@ IF IT CRASHES
 AFTER TESTING
   The app writes a log to  sdmc:/3ds/ds/satlog.txt  (speed, sound, disc reads).
   Sending that file back helps find what to fix next.
+
+NEW IN BUILD 15.2
+  - The .cia versions have a banner on the HOME Menu's top screen (original art).
+    The program itself is the same as in 15.1. Install it over 15.1: your saves,
+    save states and settings stay.
 
 NEW IN BUILD 15.1
   - Save states: the page opens on the first empty slot instead of always on
