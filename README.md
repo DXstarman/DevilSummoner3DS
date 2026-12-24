@@ -26,18 +26,53 @@ game are less tested. On the older 3DS and 2DS models it is much slower, and tha
 3. For sound: `sdmc:/3ds/dspfirm.cdc`. Most modded consoles already have it; otherwise make it with the "DSP1" homebrew app.
 
 ## Installing
-Download the zip from [Releases](https://github.com/DXstarman/DevilSummoner3DS/releases).
 
-| File | For |
-|---|---|
-| `ds3ds_new3ds.cia` | New 3DS / New 2DS XL, starts from the HOME Menu (install it with a title manager such as FBI) |
-| `ds3ds_new3ds.3dsx` | New 3DS / New 2DS XL, starts from the Homebrew Launcher (copy it to `/3ds/`) |
-| `ds3ds.cia`, `ds3ds.3dsx` | Any 3DS / 2DS model (much slower) |
+### 1. Pick your file
+Download the zip from [Releases](https://github.com/DXstarman/DevilSummoner3DS/releases) and unzip it on your computer. You only need **one** of these files:
 
-You only need one of them. Then make a folder `/3ds/ds/` on the SD card, copy your Track 1 `.bin` into it, and start the app.
-Saves, save states and settings are kept in the same folder. Buttons and everything else are in the `README.txt` in the zip.
+| Your console | HOME Menu version (`.cia`) | Homebrew Launcher version (`.3dsx`) |
+|---|---|---|
+| New 3DS / New 2DS XL | `ds3ds_new3ds.cia` | `ds3ds_new3ds.3dsx` |
+| Older 3DS / 2DS (much slower) | `ds3ds.cia` | `ds3ds.3dsx` |
 
-If the sound crackles in battles, turn off **Options > Reverb** on the bottom screen (ZL / ZR go through the menu).
+Both versions are the same program and share the same saves.
+
+### 2. Copy your files to the SD card
+Put the SD card in your computer, or send the files over Wi-Fi with an FTP app.
+
+1. On the SD card, open the `3ds` folder and make a folder named `ds` inside it.
+2. Copy your own disc image (the Track 1 `.bin`) into that `ds` folder. It can keep its name.
+3. Copy the app: the `.cia` can go anywhere on the card, the `.3dsx` goes into the `3ds` folder.
+
+It should look like this:
+
+```
+SD card
+├── ds3ds_new3ds.cia            (HOME Menu version)
+└── 3ds
+    ├── ds3ds_new3ds.3dsx       (or the Homebrew Launcher version)
+    ├── dspfirm.cdc             (for sound)
+    └── ds
+        └── your disc image (Track 1).bin
+```
+
+### 3. Install or start it
+- **`.cia`:** open [FBI](https://github.com/Steveice10/FBI) or another title manager on the 3DS, choose **SD**, find the `.cia`, and choose **Install CIA**.
+  The app then appears on the HOME Menu. You can delete the `.cia` file from the card afterwards.
+- **`.3dsx`:** open the Homebrew Launcher and choose the app. There is nothing to install.
+
+The game starts by itself. Saves, save states and settings are kept in `/3ds/ds/`.
+
+### Updating
+Install the new `.cia` over the old one, or replace the `.3dsx`. Leave the `/3ds/ds/` folder alone and your saves stay.
+A newer version may not load older save states, so save inside the game too.
+
+### If something is wrong
+- **"No disc found":** the disc image is not in `/3ds/ds/`, or it is not the Track 1 `.bin`.
+- **No sound:** `/3ds/dspfirm.cdc` is missing. Run the "DSP1" homebrew app once to make it.
+- **Crackling sound in battles:** turn off **Options > Reverb** on the bottom screen (ZL / ZR go through the menu).
+
+Buttons and everything else are in the `README.txt` in the zip.
 
 ## Reporting a problem
 Open an issue and say which console you have, what you were doing, and attach `/3ds/ds/satlog.txt`.
