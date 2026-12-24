@@ -4,7 +4,7 @@ Devil Summoner 3DS - unofficial fan engine (work in progress, 2026-12-24 test bu
 This program runs the Sega Saturn game Shin Megami Tensei: Devil Summoner (1995)
 on a Nintendo 3DS by running the game's own program from YOUR OWN copy of the
 disc. It contains no music, text, code or pictures from the game, except for its
-title logo in the HOME Menu banner of the .cia versions.
+title logo (the .cia's HOME Menu banner) and an insignia (the app's icon).
 Without your disc image it does nothing.
 Not made by, affiliated with or endorsed by Atlus or Sega.
 
@@ -66,6 +66,7 @@ AFTER TESTING
 NEW IN BUILD 15.2
   - The .cia versions have a banner on the HOME Menu's top screen: the game's
     title logo, with the English patch's lettering (by u/janos42us).
+  - The app's icon is the Kuzunoha insignia.
     The program itself is the same as in 15.1. Install it over 15.1: your saves,
     save states and settings stay.
 
