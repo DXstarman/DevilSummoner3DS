@@ -13,10 +13,11 @@ It is an unofficial fan project, **not made by, affiliated with or endorsed by A
 ## What works
 - The game boots from your disc and plays: movies, story scenes, town map, 3D areas, battles, saving and loading.
 - Sound, with the game's own echo (reverb).
-- A touch menu on the bottom screen, drawn with the game's own letters and windows from your disc: party overview, three save states
+- A touch menu on the bottom screen, drawn with the game's own letters and metal look from your disc: party overview, three save states
   with pictures, picture size and borders, menu colors, button setup, load speed, fast forward.
+- A Battle page that opens by itself in a fight and shows each enemy's level, weaknesses and what it blocks.
 
-**This is a test build.** It has been played on a New 3DS, where it mostly runs at the Saturn's full speed, with some slow moments. Later parts of the
+The app has been played on a New 3DS, where it mostly runs at the Saturn's full speed, with some slow moments. Later parts of the
 game are less tested. On the older 3DS and 2DS models it is much slower, and that version has not been tested on a real console.
 
 ## What you need
@@ -64,8 +65,13 @@ SD card
 The game starts by itself. Saves, save states and settings are kept in `/3ds/ds/`.
 
 ### Updating
-Install the new `.cia` over the old one, or replace the `.3dsx`. Leave the `/3ds/ds/` folder alone and your saves stay.
-A newer version may not load older save states, so save inside the game too.
+There is no separate update file: the normal `.cia` updates the app you already have.
+
+1. Save inside the game. A newer version may not load older save states.
+2. Download the newest zip from [Releases](https://github.com/DXstarman/DevilSummoner3DS/releases) and take the **same file** as last time
+   (`ds3ds_new3ds.cia` or `ds3ds.cia`; they count as two different apps, so the other one would add a second icon).
+3. Install it with FBI over the old one, without deleting the old one first. For the Homebrew Launcher version, replace the `.3dsx` instead.
+4. Leave the `/3ds/ds/` folder alone: your disc image, saves and settings stay there.
 
 ### If something is wrong
 - **"No disc found":** the disc image is not in `/3ds/ds/`, or it is not the Track 1 `.bin`.
@@ -75,7 +81,7 @@ A newer version may not load older save states, so save inside the game too.
 Buttons and everything else are in the `README.txt` in the zip.
 
 ## Reporting a problem
-Open an issue and say which console you have, what you were doing, and attach `/3ds/ds/satlog.txt`.
+Open an issue and say which console you have, what you were doing, and attach `/3ds/ds/satlog.txt` (if you turned it off, set **Options > Satlog** to On and make the problem happen again first).
 **Never upload your disc image or save states:** they contain parts of the game.
 
 ## Building it yourself
