@@ -417,21 +417,25 @@ static void so_stop(void) {
  * ~10 s (movies looked choppy). The game's side now only copies text into a 256 KB ring; the thread writes it out. If the ring
  * is full the newest text is dropped (counted, noted at the end). */
 #define LG_N (256 * 1024)
-typedef struct { FILE *f; char *buf; volatile uint32_t head, tail; uint32_t lost; LightLock lock; Thread th; volatile int quit; } logring;
+static char lg_buf[LG_N];
+typedef struct { FILE *f; const char *path; volatile int want; int begun; volatile uint32_t head, tail; uint32_t lost; LightLock lock; Thread th; volatile int quit; } logring;
 static logring lg;
 static _READ_WRITE_RETURN_TYPE lg_write(void *ck, const char *p, _READ_WRITE_BUFSIZE_TYPE n_) {
     int n = (int)n_;
     (void)ck; LightLock_Lock(&lg.lock);
-    for (int i = 0; i < n; i++) { uint32_t nh = (lg.head + 1) % LG_N; if (nh == lg.tail) { lg.lost += (uint32_t)(n - i); break; } lg.buf[lg.head] = p[i]; lg.head = nh; }
+    for (int i = 0; i < n; i++) { uint32_t nh = (lg.head + 1) % LG_N; if (nh == lg.tail) { lg.lost += (uint32_t)(n - i); break; } lg_buf[lg.head] = p[i]; lg.head = nh; }
     LightLock_Unlock(&lg.lock); return n;
 }
 static void lg_drain(void) {
+    int want = __atomic_load_n(&lg.want, __ATOMIC_ACQUIRE);    /* read first: what was logged before it was turned off is in the ring by now */
+    if (want && !lg.f) { lg.f = fopen(lg.path, lg.begun ? "a" : "w"); if (lg.f) lg.begun = 1; }      /* on again in the same run: goes on in the same file */
     for (;;) {
         uint32_t h = __atomic_load_n(&lg.head, __ATOMIC_ACQUIRE), t = lg.tail; if (h == t) break;
-        uint32_t n = h > t ? h - t : LG_N - t; fwrite(lg.buf + t, 1, n, lg.f);
+        uint32_t n = h > t ? h - t : LG_N - t; if (lg.f) fwrite(lg_buf + t, 1, n, lg.f);
         LightLock_Lock(&lg.lock); lg.tail = (t + n) % LG_N; LightLock_Unlock(&lg.lock);
     }
-    fflush(lg.f);
+    if (lg.f) fflush(lg.f);
+    if (!want && lg.f) { fclose(lg.f); lg.f = NULL; }
 }
 /* the menu's settings (sound, frame skip): written by the log's thread, so the game never waits for the card */
 #define SET_FILE "sdmc:/3ds/ds/settings.txt"
@@ -439,14 +443,14 @@ static volatile int set_due;
 static void set_write(void) {
     if (!__atomic_exchange_n(&set_due, 0, __ATOMIC_ACQ_REL)) return;
     FILE *f = fopen(SET_FILE, "w"); if (!f) return;
-    fprintf(f, "sound %d\nframeskip %d\nload %d\npicture %d\nborder %d\nmenu %d\nsharp %d\ncolor %d\nhidemenu %d\nfast %d\nreverb %d\nopen %d\nbuttons", mn.vol, mn.fs, mn.load, mn.pic, mn.bord, mn.back, mn.sharp, mn.col, mn.hide, mn.fast, mn.echo, menu_page());
+    fprintf(f, "sound %d\nframeskip %d\nload %d\npicture %d\nborder %d\nlook %d\nsharp %d\ncolor %d\nhidemenu %d\nfast %d\nreverb %d\nsatlog %d\nopen %d\nbuttons", mn.vol, mn.fs, mn.load, mn.pic, mn.bord, mn.back, mn.sharp, mn.col, mn.hide, mn.fast, mn.echo, mn.log, menu_page());
     for (int i = 0; i < KEYS; i++) fprintf(f, " %d", mn.key[i]);
     fprintf(f, "\n"); fclose(f);
 }
 static void set_read(void) {                                        /* a line that is missing (older files) or out of bounds keeps the standard */
-    mn.vol = 10; mn.fs = 1; mn.load = 3; mn.pic = mn.bord = mn.back = mn.sharp = mn.col = mn.hide = mn.fast = 0; mn.echo = 1; menu_keys_std();      /* frame skip starts off (the owner's choice) */
-    static int page0; page0 = 0; struct { const char *n; int *v, most; } t[] = { { "sound", &mn.vol, 10 }, { "frameskip", &mn.fs, 4 }, { "load", &mn.load, 4 }, { "picture", &mn.pic, 2 }, { "border", &mn.bord, 2 }, { "menu", &mn.back, MENU_PICS },
-        { "sharp", &mn.sharp, 1 }, { "color", &mn.col, MENU_COLS - 1 }, { "hidemenu", &mn.hide, 5 }, { "fast", &mn.fast, 4 }, { "reverb", &mn.echo, 1 }, { "open", &page0, 1 } };
+    mn.vol = 10; mn.fs = 1; mn.load = 3; mn.pic = mn.bord = mn.back = mn.sharp = mn.col = mn.hide = mn.fast = 0; mn.echo = mn.log = 1; menu_keys_std();      /* frame skip starts off (the owner's choice) */
+    static int page0; page0 = 0; struct { const char *n; int *v, most; } t[] = { { "sound", &mn.vol, 10 }, { "frameskip", &mn.fs, 4 }, { "load", &mn.load, 4 }, { "picture", &mn.pic, 2 }, { "border", &mn.bord, 2 }, { "look", &mn.back, MENU_PICS + 1 },
+        { "sharp", &mn.sharp, 1 }, { "color", &mn.col, MENU_COLS - 1 }, { "hidemenu", &mn.hide, 5 }, { "fast", &mn.fast, 4 }, { "reverb", &mn.echo, 1 }, { "satlog", &mn.log, 1 }, { "open", &page0, 1 } };
     FILE *f = fopen(SET_FILE, "r"); if (!f) return;
     char w[16]; int v;
     while (fscanf(f, "%15s", w) == 1) {
@@ -529,7 +533,7 @@ static u64 bot_seen;
 static void bot_wake(void) { bot_seen = svcGetSystemTick(); if (mn.hidden) { mn.hidden = 0; menu_redraw(); } }
 static void bot_idle(void) {
     static const int sec[6] = { 0, 15, 30, 60, 120, 300 };
-    if (menu_page() == 1) bot_seen = svcGetSystemTick();                                 /* the party is there to be looked at: it stays */
+    if (menu_page() == 1 || menu_page() == 2) bot_seen = svcGetSystemTick();                                 /* the party is there to be looked at: it stays */
     if (!mn.hidden && mn.hide && svcGetSystemTick() - bot_seen > (u64)SYSCLOCK_ARM11 * sec[mn.hide]) { mn.hidden = 1; menu_redraw(); }
 }
 /* the player's buttons as the Saturn pad (Buttons in the menu); fast forward and the menu's sections are on buttons too */
@@ -558,14 +562,14 @@ static void bot_flush(void) { u16 fw, fh; u8 *bf = gfxGetFramebuffer(GFX_BOTTOM,
 static void lg_main(void *arg) { (void)arg; while (!lg.quit) { svcSleepThread(500000000); lg_drain(); if (set_due) set_write(); } }
 static int lg_close(void *ck) {
     (void)ck; if (lg.th) { lg.quit = 1; threadJoin(lg.th, U64_MAX); threadFree(lg.th); lg.th = NULL; }
-    lg_drain(); if (lg.lost) fprintf(lg.f, "(log: %lu bytes dropped, the ring was full)\n", (unsigned long)lg.lost);
-    fclose(lg.f); free(lg.buf); lg.buf = NULL; return 0;
+    lg_drain(); if (lg.lost && lg.f) fprintf(lg.f, "(log: %lu bytes dropped, the ring was full)\n", (unsigned long)lg.lost);
+    if (lg.f) fclose(lg.f); lg.f = NULL; return 0;
 }
-static FILE *lg_open(const char *path) {
-    FILE *f = fopen(path, "w"); if (!f) return NULL;
-    lg.buf = malloc(LG_N); if (!lg.buf) return f;   /* no memory: plain file */
-    lg.f = f; lg.head = lg.tail = 0; lg.lost = 0; lg.quit = 0; LightLock_Init(&lg.lock);
-    FILE *c = funopen(NULL, NULL, lg_write, NULL, lg_close); if (!c) { free(lg.buf); lg.buf = NULL; return f; }
+/* the log's text goes in here; on = 0: no file yet (Options > Satlog is off). The thread runs either way: it also writes the settings */
+static FILE *lg_open(const char *path, int on) {
+    lg.path = path; lg.f = NULL; lg.begun = 0; lg.want = on; lg.head = lg.tail = 0; lg.lost = 0; lg.quit = 0; LightLock_Init(&lg.lock);
+    lg_drain();                                                /* makes the file now when it is wanted */
+    FILE *c = funopen(NULL, NULL, lg_write, NULL, lg_close); if (!c) { if (lg.f) fclose(lg.f); lg.f = NULL; return NULL; }
     s32 prio = 0x30; svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
     lg.th = threadCreate(lg_main, NULL, 0x4000, prio + 2 < 0x3F ? prio + 2 : 0x3F, 1, false);
     if (!lg.th) lg.th = threadCreate(lg_main, NULL, 0x4000, 0x3F, 0, false);   /* Old 3DS without core 1 for us: core 0, lowest */
@@ -649,11 +653,12 @@ static void satcore_test(void) {
     to_top(); printf("\x1b[2J"); to_bot(); printf("\x1b[2J\x1b[1;1H");
     ds_sat *s = fdisc ? ds_sat_new(fdisc) : NULL;
     if (!s) { printf("No disc found, or not enough memory.\n\nPut the disc image (Track 1 .bin\nor .iso) in the folder  3ds/ds\non the SD card.\n\nSELECT+START: quit\n"); }
-    FILE *slog = s ? lg_open("sdmc:/3ds/ds/satlog.txt") : NULL;   /* written out by a background thread (SD writes stall a real 3DS) */
-    if (slog) setvbuf(slog, NULL, _IOFBF, 16 * 1024);
+    set_read();
+    FILE *lgw = s ? lg_open("sdmc:/3ds/ds/satlog.txt", mn.log) : NULL, *slog = mn.log ? lgw : NULL;   /* written out by a background thread (SD writes stall a real 3DS) */
+    if (lgw) setvbuf(lgw, NULL, _IOFBF, 16 * 1024);
     if (s) s->logfile = slog;
     if (s && moved) ds_sat_logf(s, "files moved to 3ds/ds: %d%s", moved & 0xFF, moved >> 8 ? ", some could NOT be moved" : "");
-    set_read(); mn.paused = mn.quit = mn.changed = mn.act = 0; st_look();
+    mn.paused = mn.quit = mn.changed = mn.act = 0; st_look();
     if (s) { bup_load(s); s->bup_commit = bup_store; u64 tm = svcGetSystemTick(); menu_init(fdisc); live_init(fdisc); ds_sat_logf(s, "menu pictures read in %.0f ms", (svcGetSystemTick() - tm) / (SYSCLOCK_ARM11 / 1000.0)); bord_make(); if (menu_tick()) gfxFlushBuffers(); }
     static uint32_t prof[32768];                         /* where the main CPU spends its time: the top spots go to the log */
     memset(prof, 0, sizeof prof);
@@ -705,7 +710,9 @@ static void satcore_test(void) {
         if ((h & KEY_SELECT) && (h & KEY_START)) break;              /* SELECT + START: leave */
         if (h & KEY_SELECT) { if (k & KEY_DUP) fs = (fs + 4) % 5; if (k & KEY_DDOWN) fs = (fs + 1) % 5; if (fs != mn.fs) { mn.fs = fs; mn.changed = 1; menu_redraw(); } }
         int woke = mn.hidden; if (k & KEY_TOUCH) bot_wake();
-        if (s && (k & KEY_TOUCH) && !woke) { touchPosition tp; hidTouchRead(&tp); menu_touch(tp.px, tp.py); }     /* the touch that brings the menu back does nothing else */
+        if (s && (k & KEY_TOUCH) && !woke) { touchPosition tp; hidTouchRead(&tp); menu_touch(tp.px, tp.py); }
+        if (s && !woke && !(k & KEY_TOUCH)) { if (h & KEY_TOUCH) { touchPosition tp; hidTouchRead(&tp); menu_drag(tp.py); } else if (hidKeysUp() & KEY_TOUCH) menu_release(); }
+            /* the touch that brings the menu back does nothing else */
         /* ZL / ZR (or SELECT + L / R on models without them, always there) go through the menu's sections */
         if (s) { int d = 0; if (h & KEY_SELECT) { if (k & KEY_L) d = -1; if (k & KEY_R) d = 1; } else { if (key_fn(k, FN_PREV)) d = -1; if (key_fn(k, FN_NEXT)) d = 1; } if (d) { bot_wake(); if (!woke) menu_flip(d); } }
         if (s) bot_idle();
@@ -718,13 +725,19 @@ static void satcore_test(void) {
             u64 t0 = svcGetSystemTick(); int ok = act == 1 ? st_save(s, mn.slot) : st_load(s, mn.slot);
             ds_sat_logf(s, "state %d %s: %s, %.0f ms", mn.slot + 1, act == 1 ? "saved" : "loaded", ok ? "done" : "FAILED", (svcGetSystemTick() - t0) / (SYSCLOCK_ARM11 / 1000.0));
             menu_toast(ok ? (act == 1 ? "State saved" : "State loaded") : act == 1 ? "Failed, SD card full?" : "Could not be loaded");
-            st_look(); if (act == 2 && ok) mn.paused = 0; was_paused = mn.paused; so_pause(was_paused); wreset = 1;
+            st_look(); if (act == 2 && ok) { mn.paused = 0; memset(&lf, 0, sizeof lf); menu_fight(0); }     /* a fight in the state loaded counts as one that begins */
+            was_paused = mn.paused; so_pause(was_paused); wreset = 1;
         }
-        if (mn.changed) { mn.changed = 0; fs = mn.fs; so_volume(mn.vol); { extern int ds_dsp_off; ds_dsp_off = !mn.echo; } ds_cdb_boost = 1u << mn.load; set_due = 1; static int bd = -1; if (bd != mn.bord) { bd = mn.bord; bord_make(); } if (mn.paused && vt) vt_frame(vt, s); }
+        if (mn.changed) { mn.changed = 0; fs = mn.fs; so_volume(mn.vol); { extern int ds_dsp_off; ds_dsp_off = !mn.echo; } ds_cdb_boost = 1u << mn.load; set_due = 1;
+            if (s && lgw && mn.log != (slog != NULL)) {         /* Options > Satlog: from here on written, or not; the file is opened and closed by the log's thread */
+                if (mn.log) { s->logfile = slog = lgw; s->logfile_n = 0; __atomic_store_n(&lg.want, 1, __ATOMIC_RELEASE); ds_sat_logf(s, "log turned on; the first report's sums also hold the time it was off"); }
+                else { ds_sat_logf(s, "log turned off"); fflush(slog); s->logfile = slog = NULL; __atomic_store_n(&lg.want, 0, __ATOMIC_RELEASE); }
+            }
+            static int bd = -1; if (bd != mn.bord) { bd = mn.bord; bord_make(); } if (mn.paused && vt) vt_frame(vt, s); }
         { static int wait; if (!set_due) wait = 0; else if (++wait > 180) { wait = 0; set_write(); } }
         if (mn.paused != was_paused) { was_paused = mn.paused; so_pause(was_paused); wreset = 1; }
         if (s && !s->stopped && mn.paused) {                       /* paused: only the menu runs (and the test orders for it) */
-            FILE *af; static int pn; if (++pn % 60 == 0 && (af = fopen("sdmc:/3ds/ds/satauto", "rb"))) { static int id0 = -1; int n; char b[8] = ""; if (fscanf(af, "%d %7s", &n, b) == 2 && n != id0 && b[0] == 'P') { id0 = n; int xy; if (sscanf(b + 1, "%6d", &xy) == 1) menu_touch(xy / 1000, xy % 1000); else menu_touch(60, 50); } fclose(af); }
+            FILE *af; static int pn; if (++pn % 60 == 0 && (af = fopen("sdmc:/3ds/ds/satauto", "rb"))) { static int id0 = -1; int n; char b[8] = ""; if (fscanf(af, "%d %7s", &n, b) == 2 && n != id0 && b[0] == 'M') { id0 = n; menu_shot("sdmc:/3ds/ds/menu99.raw"); } else if (b[0] == 'P' && n != id0) { id0 = n; int xy; if (sscanf(b + 1, "%6d", &xy) == 1) { menu_touch(xy / 1000, xy % 1000); menu_release(); } else menu_touch(60, 50); } fclose(af); }
         }
         if (s && !s->stopped && !mn.paused) {
             uint16_t pad = key_pad(h);
@@ -732,7 +745,9 @@ static void satcore_test(void) {
             if (autop) {   /* TEST switch sdmc:/3ds/ds/satauto: buttons from that file, read again every 20 frames: a number (a new one = new orders), then letters: S A B C X U D L R (6 frames each, 6 off), . waits 24 frames, * A/START over and over */
                 static char q[1024]; static int id = -1, at; static u32 t0f; u32 fr = s->frame;
                 if (fr % 20 == 0) { FILE *af = fopen("sdmc:/3ds/ds/satauto", "rb"); if (af) { int n; char b[1024] = ""; if (fscanf(af, "%d %1023s", &n, b) == 2 && n != id) { id = n; strcpy(q, b); at = 0; t0f = fr; } fclose(af); } }
-                char c = q[at]; u32 ph = fr - t0f; if (c) pad = 0; if (c == 'T') { int xy; if (sscanf(q + at + 1, "%6d", &xy) == 1 && strlen(q + at) >= 7) { int dk = mn.hidden; bot_wake(); if (!dk) menu_touch(xy / 1000, xy % 1000); } at += 6; }   /* Txxxyyy: a touch on the bottom screen */   /* no orders left: the player's own buttons */
+                char c = q[at]; u32 ph = fr - t0f; if (c) pad = 0; if (c == 'T') { int xy; if (sscanf(q + at + 1, "%6d", &xy) == 1 && strlen(q + at) >= 7) { int dk = mn.hidden; bot_wake(); if (!dk) { menu_touch(xy / 1000, xy % 1000); menu_release(); } } at += 6; }
+                if (c == 'G') { int a_, b_; if (sscanf(q + at + 1, "%3d%3d", &a_, &b_) == 2) { menu_touch(100, a_); for (int z = 0; z <= 8; z++) menu_drag(a_ + (b_ - a_) * z / 8); menu_release(); } at += 6; }   /* Gaaabbb: a swipe from height aaa to bbb */
+                  /* Txxxyyy: a touch on the bottom screen */   /* no orders left: the player's own buttons */
                 { extern int16_t *ds_aud_cap; extern uint32_t ds_aud_capn, ds_aud_capmax, ds_aud_keyn; extern uint16_t ds_aud_key[256][10]; extern int ds_dsp_off, ds_soft_off; static int capk;   /* r: record 15 s of sound to cap<n>.raw; e: the effect processor on / off; s: soft peaks on / off */
                   if (c == 'r') { if (!ds_aud_cap) { ds_aud_capn = ds_aud_keyn = 0; ds_aud_capmax = 44100 * 15; int16_t *m_ = malloc(ds_aud_capmax * 4); __atomic_store_n(&ds_aud_cap, m_, __ATOMIC_RELEASE); } at++; t0f = fr; c = 0; }
                   if (c == 'e') { ds_dsp_off = !ds_dsp_off; at++; t0f = fr; c = 0; }
@@ -742,6 +757,8 @@ static void satcore_test(void) {
                   if (ds_aud_cap && ds_aud_capn >= ds_aud_capmax) { char nm[48]; snprintf(nm, sizeof nm, "sdmc:/3ds/ds/cap%d.raw", capk); FILE *cf = fopen(nm, "wb"); if (cf) { fwrite(ds_aud_cap, 4, ds_aud_capn, cf); fclose(cf); }
                       snprintf(nm, sizeof nm, "sdmc:/3ds/ds/cap%d.txt", capk++); cf = fopen(nm, "w"); if (cf) { for (uint32_t z = 0; z < ds_aud_keyn; z++) { for (int y = 0; y < 10; y++) fprintf(cf, "%04X ", ds_aud_key[z][y]); fprintf(cf, "\n"); } fclose(cf); } int16_t *m_ = ds_aud_cap; s->snd_lock(s->snd_lock_ctx, 1); ds_aud_cap = NULL; s->snd_lock(s->snd_lock_ctx, 0); free(m_); } }
                 if (c == 'F') { ff_test = !ff_test; at++; t0f = fr; c = 0; }                         /* F: fast forward held / let go */
+                if (c == 'W') { live_fake = live_fake == 12 ? 0 : live_fake == 4 ? 12 : 4; at++; t0f = fr; c = 0; }      /* W: a fight with 4 kinds of foes, then 12, then the real one again (the menu only) */
+                if (c == 'M') { static int mk; char fn[40]; snprintf(fn, sizeof fn, "sdmc:/3ds/ds/menu%d.raw", mk++); menu_shot(fn); at++; t0f = fr; c = 0; }      /* M: the bottom screen to a file */
                 static u32 vdone; if (c == 'V' && vdone != t0f) { vdone = t0f;                       /* a snapshot of the two video chips, for timing real scenes in the test (stays on the SD card) */
                     static int vn; char fn[48]; snprintf(fn, sizeof fn, "sdmc:/3ds/ds/satscene%d.bin", vn++); FILE *f = fopen(fn, "wb");
                     if (f) { fwrite(s->vdp2reg, 1, 0x200, f); fwrite(s->cram, 1, 0x1000, f); fwrite(s->vdp2vram, 1, 0x80000, f); fwrite(vt ? vt->j1reg : s->vdp1reg, 1, 0x20, f); fwrite(vt ? vt->j1vram : s->vdp1vram, 1, 0x80000, f); fclose(f); ds_sat_logf(s, "snapshot %s", fn); }
@@ -926,7 +943,11 @@ vt->rj.rows1[0] = vt->rj.rows1[1] = vt->rj.rows2 = vt->rj.late = vt->rj.bands[1]
         }
         if (s && s->bup_saves != saves0) { saves0 = s->bup_saves; menu_toast("Game saved"); }
         if (s && s->bup_fails != fails0) { fails0 = s->bup_fails; menu_toast("Save failed, SD card?"); }
-        if (s) { if (live_tick(s->hwram, s->lwram) && menu_page() == 1) menu_redraw(); }
+        if (s) {                                                    /* the party and the fight, for the menu; a fight brings its section up by itself */
+            int on0 = lf.on, lv = live_tick(s->hwram, s->lwram);
+            if (((lv & 1) && menu_page() == 1) || ((lv & 2) && menu_page() == 2)) menu_redraw();
+            if (lf.on != on0) { if (menu_fight(lf.on)) bot_wake(); ds_sat_logf(s, lf.on ? "fight: %d kinds of foes, first %d x%d" : "fight over", lf.kinds, lf.f[0].id, lf.f[0].n); }
+        }
         int txt = s ? menu_tick() : 0;
         /* with core 2 showing the picture itself, this core only touches the bottom screen, and only when its text changed (flushing and
          * swapping both screens every frame took core 0's time from the game) */
@@ -963,7 +984,7 @@ vt->rj.rows1[0] = vt->rj.rows1[1] = vt->rj.rows2 = vt->rj.late = vt->rj.bands[1]
         t_loop0 = lp0;
     }
     set_due = 1; set_write();
-    if (slog) fclose(slog);
+    if (lgw) fclose(lgw);
     if (trace) fclose(trace);
     vt_free(vt);
     if (s) so_stop();

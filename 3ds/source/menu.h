@@ -11,9 +11,10 @@ enum { INFO_LINES = 17, MENU_PICS = 6, MENU_COLS = 6, TH_W = 88, TH_H = 52, KEYS
 enum { FN_A, FN_B, FN_C, FN_X, FN_Y, FN_Z, FN_L, FN_R, FN_START, FN_FAST, FN_PREV, FN_NEXT, FN_NONE, FN_N };
 typedef struct {
     int echo;                           /* the game's reverb: 1 on, 0 off */
+    int log;                            /* the test log satlog.txt: 1 written, 0 not */
     int paused, vol, fs;                /* vol: 0..10; fs: 0 auto, 1 off, 2..4 = one picture in 2..4 */
     int pic, bord;                      /* pic: 0 the Saturn's own dots, 1 the screen's full height (4:3), 2 the whole screen; bord: 0 none, 1 emblems, 2 moons */
-    int back;                           /* the picture behind the menu: 0 insignia, 1 seal, 2 star, 3 coin, 4 COMP, 5 title, 6 none */
+    int back;                           /* the menu's style: 0 metal (as the game's own save / load screen), else its green windows on: 1 insignia, 2 seal, 3 star, 4 coin, 5 COMP, 6 title, 7 nothing */
     int sharp;                          /* a stretched picture: 0 mixed (smooth), 1 whole dots */
     int col;                            /* the menu's window: 0 green (the game's), 1 blue, 2 red, 3 purple, 4 gold, 5 grey */
     int hide;                           /* the menu goes away, only its picture stays, when it was not touched for: 0 never, 1 15 s, 2 30 s, 3 1 min, 4 2 min, 5 5 min */
@@ -33,11 +34,14 @@ void menu_keys_std(void);               /* the buttons as they were made */
 int menu_page(void); void menu_open(int p);   /* the section shown; opens one (only the main menu or the party) */
 void menu_init(ds_disc *d);             /* reads the art */
 void menu_touch(int x, int y);
+void menu_drag(int y); void menu_release(void);   /* the stylus moved while down (the list of foes follows it); it was lifted */
 void menu_flip(int d);                  /* the ZL (-1) and ZR (1) buttons: the section before or after */
 void menu_toast(const char *t);         /* a short message in the title window */
 int menu_wants_info(void);
+int menu_fight(int on);                 /* a fight began (1) or ended (0): the Battle section comes up by itself and goes again; 1 = the section changed */
 void menu_redraw(void);                 /* something it shows has changed */
 int menu_tick(void);                    /* once a frame: draws when needed; 1 = the screen changed */
 void menu_border(int kind, int pw, uint16_t *o);   /* the top screen's border (RGB565, turned as the screen is) beside a picture pw wide */
+void menu_shot(const char *fn);          /* TEST: the bottom screen as it is, 320 x 240 RGB565 */
 void menu_free(void);
 #endif
