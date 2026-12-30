@@ -1,5 +1,5 @@
-Devil Summoner 3DS - unofficial fan engine (work in progress, 2026-12-24 test build 15.2)
-======================================================================================
+Devil Summoner 3DS - unofficial fan engine (version 15.6, 2026-12-30)
+====================================================================
 
 This program runs the Sega Saturn game Shin Megami Tensei: Devil Summoner (1995)
 on a Nintendo 3DS by running the game's own program from YOUR OWN copy of the
@@ -35,6 +35,16 @@ INSTALL
   3. Start it from the HOME Menu (.cia) or the Homebrew Launcher (.3dsx). It
      boots straight into the game.
 
+UPDATING FROM AN OLDER VERSION
+  There is no separate update file: the normal .cia updates the app you have.
+  1. Save inside the game. A newer version may not load older save states.
+  2. Take the same file as last time: ds3ds_new3ds.cia or ds3ds.cia. They count
+     as two different apps, so the other one would add a second icon.
+  3. Install it with FBI over the old one. Do not delete the old one first.
+     For the Homebrew Launcher, replace the .3dsx in /3ds/ instead.
+  4. Leave the folder /3ds/ds/ alone: your disc image, saves and settings are
+     in it.
+
 BUTTONS (Saturn pad)
   A = A, B = B, X = C, Y = X, L / R = L / R, START = START, D-pad = D-pad
   SELECT + ZL = Y, SELECT + ZR = Z
@@ -42,8 +52,8 @@ BUTTONS (Saturn pad)
   SELECT + START: quit
 
 BOTTOM SCREEN MENU (touch)
-  Main menu (Pause, Credits, Quit), Party, Options, Screen, Buttons,
-  Save / load state, Credits, Debug info. ZL and ZR go from one to the next,
+  Main menu (Pause, Credits, Debug, Quit), Party, Battle (during a battle),
+  Options, Screen, Buttons, Save / load state. ZL and ZR go from one to the next,
   or touch the ZL and ZR on the screen. The letters, windows, moon and picture are the game's own, read
   from your disc; the menu's layout is this app's.
 
@@ -59,9 +69,35 @@ IF IT CRASHES
   Press A on the crash screen to save the dump (sdmc:/luma/dumps/arm11/).
   To try without the recompiler: make an empty file  sdmc:/3ds/ds/satnojit
 
-AFTER TESTING
+REPORTING A PROBLEM
   The app writes a log to  sdmc:/3ds/ds/satlog.txt  (speed, sound, disc reads).
   Sending that file back helps find what to fix next.
+  You can turn it off: Options > Satlog on the bottom screen.
+
+NEW IN BUILD 15.6
+  - The Battle section is there only during a battle; ZL / ZR pass over it
+    at other times.
+  - Credits and Debug open from the main menu; ZL / ZR no longer stop there.
+
+NEW IN BUILD 15.5
+  - The list of enemies in the Battle section scrolls when there are more than
+    three kinds: touch the arrows beside it, or swipe it with the stylus.
+
+NEW IN BUILD 15.4
+  - A new look for the bottom screen: metal, like the game's own save / load
+    screen, read from your disc. Screen > Menu style brings back the green
+    windows with a picture (this row was "Menu picture").
+  - A Battle section: the enemies still standing, what they are weak to and what
+    does nothing to them, from the game's own tables. Touch an enemy for every
+    type of attack. It comes up by itself when a battle starts and goes when it
+    ends. ZL / ZR still go to Options and the others; Back leads to the battle.
+    Blade = the hero's swords and whips, Spear, Throw and Gun = his other
+    weapons, Demon = a demon's plain attack; Rush, Skill and Sword = skills.
+
+NEW IN BUILD 15.3
+  - Options > Satlog: On (the start value) or Off. Off = the app writes nothing
+    to satlog.txt; a file that is already there stays. It can be changed while
+    you play and is remembered.
 
 NEW IN BUILD 15.2
   - The .cia versions have a banner on the HOME Menu's top screen: the game's
