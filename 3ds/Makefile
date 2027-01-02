@@ -44,6 +44,6 @@ $(BDIR)/banner.bnr: banner.png silence.wav
 > @mkdir -p $(BDIR)
 > $(BANNERTOOL) makebanner -i banner.png -a silence.wav -o $@
 $(TARGET).cia: $(TARGET).elf $(BDIR)/$(TARGET).smdh $(BDIR)/banner.bnr cia.rsf
-> $(MAKEROM) -f cia -target t -exefslogo -elf $< -rsf cia.rsf -icon $(BDIR)/$(TARGET).smdh -banner $(BDIR)/banner.bnr $(CIA_SET) -DAPP_REM=0 -major 1 -minor 5 -micro 6 -o $@
+> $(MAKEROM) -f cia -target t -exefslogo -elf $< -rsf cia.rsf -icon $(BDIR)/$(TARGET).smdh -banner $(BDIR)/banner.bnr $(CIA_SET) -DAPP_REM=0 -major 1 -minor 5 -micro 7 -o $@
 clean:
 > rm -rf build build_new *.elf *.3dsx *.cia
