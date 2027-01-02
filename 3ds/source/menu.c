@@ -87,6 +87,14 @@ static int text_w(const char *t) { int w = 0; for (; *t; t++) w += letter(0, 0, 
 static void text(int x, int y, const char *t, uint16_t col) { for (; *t; t++) x += letter(x, y, (unsigned char)*t, col, 0, 1); }
 static void text_c(int x, int y, const char *t, uint16_t col) { text(x - text_w(t) / 2, y, t, col); }
 static void small(int x, int y, const char *t, uint16_t col) { for (; *t; t++) x += letter(x, y, (unsigned char)*t, col, 1, 1); }
+static void tight(int x, int y, const char *t, uint16_t col) {  /* small letters that take only the width they have: every demon's name fits in 86 dots */
+    for (; *t; t++) {
+        int g = glyph((unsigned char)*t, 1); unsigned all = 0; if (g >= 0 && f8 && (size_t)(g + 1) * 8 <= n8) for (int j = 0; j < 8; j++) all |= f8[g * 8 + j];
+        if (!all) { x += 5; continue; }
+        int l = 0, e = 7; while (!(all >> (7 - l) & 1)) l++; while (!(all >> (7 - e) & 1)) e--;
+        letter(x - l, y, (unsigned char)*t, col, 1, 1); x += e - l + 2;
+    }
+}
 
 /* a cell of TUKI.CHR (8x8, 16-bit; bit 15 = drawn), cut to w x h; thin = half see-through (the window's dark inside always is, its lines are not) */
 static uint16_t tint(uint16_t c) {                              /* the game's green window in another colour: the same light and dark */
@@ -298,7 +306,7 @@ static void draw_party(void) {
     snprintf(b, sizeof b, "Magnetite %d", lp.mag); text(296 - text_w(b), ROW_Y + 26, b, WHITE);
     for (int i = 0; i < 6; i++) {
         const live_unit *u = &lp.unit[i]; int x = 10 + i % 3 * 101, y = ROW_Y + 51 + i / 3 * 61; box(x, y, 98, 59, M_PANEL); if (!u->kind) continue;
-        live_name(u, nm); nm[11] = 0; small(x + 6, y + 7, nm, WHITE);
+        live_name(u, nm); tight(x + 6, y + 7, nm, WHITE);
         bar(x + 6, y + 18, 86, u->hp, u->hpm, u->hp * 4 <= u->hpm ? 0xF800 : 0x07E0); bar(x + 6, y + 35, 86, u->mp, u->mpm, 0x3C9F);
         snprintf(b, sizeof b, "H%4d/%d", u->hp, u->hpm); small(x + 6, y + 25, b, u->hp * 4 <= u->hpm ? YELLOW : WHITE);
         snprintf(b, sizeof b, "M%4d/%d", u->mp, u->mpm); small(x + 6, y + 42, b, WHITE);
@@ -339,7 +347,8 @@ static void draw_battle(void) {
     for (int i = 0; i < FOE_SHOW && top + i < n; i++) {
         const live_foe *f = &lf.f[top + i]; int y = ROW_Y + i * FOE_STEP, o = mt_ ? 3 : 7; box(10, y, w, FOE_STEP - 2, M_PANEL); foe_name(f, nm);
         if (f->n > 1) snprintf(b, sizeof b, "x%d  Lv %d", f->n, f->lv); else snprintf(b, sizeof b, "Lv %d", f->lv);
-        text(20, y + o, nm, WHITE); text(w - 2 - text_w(b), y + o, b, WHITE);
+        if (20 + text_w(nm) + 6 <= w - 2 - text_w(b)) text(20, y + o, nm, WHITE); else tight(20, y + o + 4, nm, WHITE);
+        text(w - 2 - text_w(b), y + o, b, WHITE);
         int k = foe_list(f, 11, 12, t, more ? 24 : 29); snprintf(b, sizeof b, k ? "Weak %s" : "No weakness", t); foe_line(y + (mt_ ? 20 : 26), b, k ? YELLOW : GREY, mt_, w - 22);
         k = foe_list(f, 0, 6, t, more ? 24 : 29); if (k) { snprintf(b, sizeof b, "Block%s", t); foe_line(y + (mt_ ? 37 : 38), b, PINK, mt_, w - 22); }
     }
