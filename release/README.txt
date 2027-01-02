@@ -1,4 +1,4 @@
-Devil Summoner 3DS - unofficial fan engine (version 15.6, 2026-12-30)
+Devil Summoner 3DS - unofficial fan engine (version 15.7, 2027-01-02)
 ====================================================================
 
 This program runs the Sega Saturn game Shin Megami Tensei: Devil Summoner (1995)
@@ -73,6 +73,10 @@ REPORTING A PROBLEM
   The app writes a log to  sdmc:/3ds/ds/satlog.txt  (speed, sound, disc reads).
   Sending that file back helps find what to fix next.
   You can turn it off: Options > Satlog on the bottom screen.
+
+NEW IN BUILD 15.7
+  - Long demon names, as in version 0.12.1 of the English patch, are shown in
+    full on the Party page and never run into the level in the Battle section.
 
 NEW IN BUILD 15.6
   - The Battle section is there only during a battle; ZL / ZR pass over it
